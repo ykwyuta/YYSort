@@ -15,7 +15,7 @@ repository = "https://github.com/ykwyuta/YYSort"
 description = "Bounded external record sorting for fixed files and RFC 4180 CSV"
 
 [dependencies]
-yy-encoding = { git = "https://github.com/ykwyuta/YYLibrary", rev = "57deca92c834227f705496fd7c5c4a226ec8dc97" }
+yy-encoding = { git = "https://github.com/ykwyuta/YYLibrary", rev = "f8ed52b9da5051e857ffd07a137d41a4fe15dbeb" }
 clap = { version = "4", features = ["derive"] }
 tempfile = "3"
 rayon = "1.10"
