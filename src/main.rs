@@ -1,5 +1,7 @@
 use clap::{Parser, ValueEnum};
 use std::{
+    fs::File,
+    io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     time::Duration,
@@ -150,6 +152,19 @@ fn parse_key(s: &str, csv: bool) -> Result<Key> {
         descending,
     })
 }
+fn read_text_file(path: &Path, max_bytes: u64, size_error: &str) -> Result<String> {
+    let file = File::open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(error("expected a regular file"));
+    }
+    let mut bytes = Vec::new();
+    file.take(max_bytes + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(error(size_error));
+    }
+    Ok(String::from_utf8(bytes)?)
+}
+
 fn plan(args: &Args, enc: yy_encoding::Encoding) -> Result<Plan> {
     let csv = matches!(args.format, InputFormat::Csv);
     if let Some(path) = &args.control {
@@ -158,11 +173,8 @@ fn plan(args: &Args, enc: yy_encoding::Encoding) -> Result<Plan> {
                 "--control cannot be combined with --key/--merge/--copy/--unique/--sum",
             ));
         }
-        if std::fs::metadata(path)?.len() > 1024 * 1024 {
-            return Err(error("control file exceeds 1 MiB"));
-        }
         return yysort::cards::parse(
-            &std::fs::read_to_string(path)?,
+            &read_text_file(path, 1024 * 1024, "control file exceeds 1 MiB")?,
             if csv {
                 yy_encoding::Encoding::Utf8
             } else {
@@ -203,14 +215,11 @@ fn plan(args: &Args, enc: yy_encoding::Encoding) -> Result<Plan> {
 }
 fn load_mappings(args: &Args) -> Result<()> {
     for path in &args.mapping {
-        if std::fs::metadata(path)?.len() > 16 * 1024 * 1024 {
-            return Err(error("mapping file exceeds 16 MiB"));
-        }
         let map = yy_encoding::parse_mapping(
             path.file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("custom"),
-            &std::fs::read_to_string(path)?,
+            &read_text_file(path, 16 * 1024 * 1024, "mapping file exceeds 16 MiB")?,
         )
         .map_err(error)?;
         yy_encoding::register_mapping(map).map_err(error)?;
